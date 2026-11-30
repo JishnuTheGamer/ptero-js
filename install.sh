@@ -942,19 +942,119 @@ start_cloudflare_pm2_quick() {
     printf "%s╚══════════════════════════════════════════════════════════════╝%s\n" "${C_GREEN}" "${C_RESET}"
 }
 
+parse_cloudflare_token() {
+    local input="$1"
+    # Strip CR, ANSI/bracketed-paste escape sequences, quotes, and collapse whitespace
+    local cleaned
+    cleaned="$(printf '%s' "$input" \
+        | tr -d '\r' \
+        | sed -E $'s/\x1b\\[[0-9;?]*[ -/]*[@-~]//g' \
+        | tr -d "\"'\`" \
+        | tr '\n\t' '  ')"
+
+    local tok=""
+    # 1. Match --token <TOKEN> or --token=<TOKEN>
+    tok="$(printf '%s\n' "$cleaned" | sed -nE 's/.*--token[[:space:]=]+([A-Za-z0-9_+\/=-]{20,}).*/\1/p' | tail -n1 || true)"
+    if [[ -n "$tok" ]]; then
+        printf '%s' "$tok"
+        return 0
+    fi
+
+    # 2. Match 'service install <TOKEN>'
+    tok="$(printf '%s\n' "$cleaned" | sed -nE 's/.*service[[:space:]]+install[[:space:]]+([A-Za-z0-9_+\/=-]{20,}).*/\1/p' | tail -n1 || true)"
+    if [[ -n "$tok" ]]; then
+        printf '%s' "$tok"
+        return 0
+    fi
+
+    # 3. Match standard Cloudflare base64 JSON tunnel token (starts with eyJ)
+    tok="$(printf '%s\n' "$cleaned" | grep -Eo 'eyJ[A-Za-z0-9_+/=-]{20,}' | tail -n1 || true)"
+    if [[ -n "$tok" ]]; then
+        printf '%s' "$tok"
+        return 0
+    fi
+
+    # 4. Fallback: pure single-word token without spaces
+    local trimmed
+    trimmed="$(printf '%s' "$cleaned" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+    if [[ "$trimmed" =~ ^[A-Za-z0-9_+/=-]{20,}$ ]]; then
+        printf '%s' "$trimmed"
+        return 0
+    fi
+
+    return 1
+}
+
 start_cloudflare_pm2_token() {
     local panel_port="$1"
-    local raw_token=""
-    while true; do
-        read -r -s -p "${C_WHITE}Cloudflare Tunnel Token${C_RESET} ${C_DIM}(from Zero Trust -> Tunnels)${C_RESET}: " raw_token
-        printf "\n"
-        # Strip optional 'cloudflared service install ' prefix and whitespace
-        raw_token="$(printf '%s' "$raw_token" | sed -E 's/^[[:space:]]*(sudo[[:space:]]+)?(cloudflared[[:space:]]+service[[:space:]]+install[[:space:]]+)?//; s/[[:space:]]+$//')"
-        if [[ -n "$raw_token" && ${#raw_token} -ge 20 ]]; then
-            break
+    local prefilled="${2:-${CLOUDFLARE_TOKEN:-}}"
+    local parsed_token=""
+
+    if [[ -n "$prefilled" ]]; then
+        parsed_token="$(parse_cloudflare_token "$prefilled" || true)"
+        if [[ -z "$parsed_token" ]]; then
+            err "Provided Cloudflare Tunnel token is invalid."
+            return 1
         fi
-        err "Invalid token. Paste the Cloudflare Tunnel token (or full install command)."
-    done
+    else
+        # Ensure terminal echo is active so pasted tokens are visible and editable
+        [[ -t 0 ]] && stty echo 2>/dev/null || true
+
+        printf "\n%sPaste your Cloudflare Tunnel Token below and press Enter.%s\n" "${C_WHITE}" "${C_RESET}"
+        printf "%sSupports: raw token, 'cloudflared service install <token>', or full multi-line Cloudflare command.%s\n" "${C_DIM}" "${C_RESET}"
+        printf "%sType 0 to cancel and go back.%s\n\n" "${C_DIM}" "${C_RESET}"
+
+        local first_line="" combined="" extra_line=""
+        while true; do
+            printf "Token > "
+            if ! IFS= read -r first_line; then
+                warn "Cancelled."
+                return 0
+            fi
+
+            local check_cancel
+            check_cancel="$(printf '%s' "$first_line" | tr -d '\r' | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//')"
+            if [[ "$check_cancel" == "0" || "${check_cancel,,}" == "q" || "${check_cancel,,}" == "cancel" ]]; then
+                warn "Cloudflare token setup cancelled."
+                return 0
+            fi
+            if [[ -z "$check_cancel" ]]; then
+                warn "Empty input. Paste your Cloudflare token and press Enter (or type 0 to cancel)."
+                continue
+            fi
+
+            combined="$first_line"
+            parsed_token="$(parse_cloudflare_token "$combined" || true)"
+
+            # If user pasted a multi-line Cloudflare dashboard snippet (e.g. curl ... && dpkg ... && service install <token>),
+            # drain remaining buffered lines automatically.
+            if [[ -z "$parsed_token" ]]; then
+                for _ in $(seq 1 12); do
+                    if IFS= read -r -t 0.25 extra_line; then
+                        combined="${combined} ${extra_line}"
+                        parsed_token="$(parse_cloudflare_token "$combined" || true)"
+                        [[ -n "$parsed_token" ]] && break
+                    else
+                        break
+                    fi
+                done
+            fi
+
+            if [[ -n "$parsed_token" ]]; then
+                # Flush any stray trailing newline from a multi-line paste
+                if [[ -t 0 ]]; then
+                    while IFS= read -r -t 0.05 _; do :; done
+                fi
+                break
+            fi
+
+            err "Could not detect a valid Cloudflare Tunnel token. Paste the token or full 'cloudflared service install ...' command (or type 0 to cancel)."
+        done
+    fi
+
+    local tok_len=${#parsed_token}
+    local tok_preview="${parsed_token:0:8}...${parsed_token: -4}"
+    ok "Cloudflare token detected (${tok_len} chars, ${tok_preview})."
 
     local pm2_bin cf_bin
     pm2_bin="$(find_pm2_bin)"
@@ -962,11 +1062,12 @@ start_cloudflare_pm2_token() {
 
     step "Starting Named Cloudflare Tunnel under PM2 (${CF_PM2_APP_NAME})..."
     "$pm2_bin" delete "$CF_PM2_APP_NAME" >/dev/null 2>&1 || true
+    rm -f "${PM2_HOME:-${HOME}/.pm2}/logs/${CF_PM2_APP_NAME}-"*.log 2>/dev/null || true
 
     "$pm2_bin" start "$cf_bin" \
         --interpreter none \
         --name "$CF_PM2_APP_NAME" \
-        -- tunnel --no-autoupdate run --token "$raw_token"
+        -- tunnel --no-autoupdate run --token "$parsed_token"
     "$pm2_bin" save >/dev/null 2>&1 || true
 
     if is_systemd_active; then
@@ -974,11 +1075,22 @@ start_cloudflare_pm2_token() {
         "$pm2_bin" save >/dev/null 2>&1 || true
     fi
 
-    ok "Cloudflare Token Tunnel '${CF_PM2_APP_NAME}' is running under PM2!"
-    log "In Cloudflare Zero Trust -> Public Hostname, point service URL to: http://127.0.0.1:${panel_port}"
+    sleep 2
+    local live_state
+    live_state="$(get_pm2_status_label "$CF_PM2_APP_NAME")"
+    if [[ "$live_state" == "online" ]]; then
+        ok "Cloudflare Token Tunnel '${CF_PM2_APP_NAME}' is online under PM2!"
+        log "In Cloudflare Zero Trust -> Public Hostname, point service URL to: http://127.0.0.1:${panel_port}"
+    else
+        warn "Cloudflare tunnel status is '${live_state}'. Recent logs:"
+        "$pm2_bin" logs "$CF_PM2_APP_NAME" --lines 15 --nostream || true
+    fi
 }
 
 action_cloudflare_pm2() {
+    local sub_action="${1:-}"
+    local sub_arg="${2:-}"
+
     clear_screen_safe
     print_section_header "5) CLOUDFLARE PM2 — Tunnel Manager"
 
@@ -992,6 +1104,25 @@ action_cloudflare_pm2() {
     pm2_bin="$(find_pm2_bin)"
     cf_state="$(get_pm2_status_label "$CF_PM2_APP_NAME")"
     cf_url="$(extract_trycloudflare_url)"
+
+    if [[ -n "$sub_action" ]]; then
+        case "$sub_action" in
+            quick) start_cloudflare_pm2_quick "$panel_port"; return $? ;;
+            token) start_cloudflare_pm2_token "$panel_port" "$sub_arg"; return $? ;;
+            stop)
+                "$pm2_bin" stop "$CF_PM2_APP_NAME" >/dev/null 2>&1 || true
+                "$pm2_bin" delete "$CF_PM2_APP_NAME" >/dev/null 2>&1 || true
+                "$pm2_bin" save >/dev/null 2>&1 || true
+                ok "Stopped and removed Cloudflare PM2 tunnel '${CF_PM2_APP_NAME}'."
+                return 0
+                ;;
+            status)
+                "$pm2_bin" status "$CF_PM2_APP_NAME" || true
+                "$pm2_bin" logs "$CF_PM2_APP_NAME" --lines 20 --nostream || true
+                return 0
+                ;;
+        esac
+    fi
 
     printf "  %sTunnel Status :%s %s\n" "${C_BOLD}" "${C_RESET}" "$cf_state"
     [[ -n "$cf_url" ]] && printf "  %sLast URL      :%s %s\n" "${C_BOLD}" "${C_RESET}" "$cf_url"
@@ -1158,7 +1289,7 @@ case "${1:-}" in
     install)    action_install ;;
     update)     action_update ;;
     admin)      action_create_admin ;;
-    cloudflare) action_cloudflare_pm2 ;;
+    cloudflare) action_cloudflare_pm2 "${2:-}" "${3:-}" ;;
     uninstall)
         if [[ "${2:-}" == "--purge" ]]; then
             action_uninstall "true"
