@@ -23,8 +23,8 @@ A fast, lightweight, single-process **Node.js + TypeScript** edition of **Pterod
 Run the interactive installer on Linux / Docker VPS:
 
 ```bash
-git clone https://github.com/JishnuTheGamer/ptero-js
-cd ptero-js
+git clone https://github.com/Zerioak/pro-js
+cd pro-js
 bash install.sh
 ```
 
