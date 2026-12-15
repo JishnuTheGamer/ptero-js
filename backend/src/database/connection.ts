@@ -26,8 +26,63 @@ class DatabaseManager {
     private driver: 'mysql' | 'sqlite' = 'mysql';
     private pool: Pool | null = null;
     private sqliteDb: DatabaseSync | null = null;
+    private sqliteIno: number | null = null;
+    private lastInoCheckAt = 0;
     private stmtCache = new Map<string, StatementSync>();
     private initialized = false;
+
+    private openSqliteDatabase(): void {
+        fs.mkdirSync(path.dirname(config.db.sqlitePath), { recursive: true });
+        this.sqliteDb = new DatabaseSync(config.db.sqlitePath);
+        try {
+            this.sqliteDb.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+        } catch {
+            // Ignore if not currently in WAL mode
+        }
+        this.sqliteDb.exec(
+            'PRAGMA journal_mode = DELETE; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16000; PRAGMA mmap_size = 67108864;'
+        );
+        try {
+            this.sqliteDb.exec(`
+                CREATE INDEX IF NOT EXISTS idx_egg_variables_egg ON egg_variables(egg_id);
+                CREATE INDEX IF NOT EXISTS idx_subusers_server ON subusers(server_id);
+                CREATE INDEX IF NOT EXISTS idx_databases_server ON databases(server_id);
+                CREATE INDEX IF NOT EXISTS idx_ssh_keys_user ON user_ssh_keys(user_id);
+            `);
+        } catch {
+            // Schema tables may not exist yet prior to first migration
+        }
+        try {
+            this.sqliteIno = fs.statSync(config.db.sqlitePath).ino;
+            this.lastInoCheckAt = Date.now();
+        } catch {
+            this.sqliteIno = null;
+        }
+    }
+
+    private ensureFreshSqliteConnection(): void {
+        if (this.driver !== 'sqlite' || !this.sqliteDb) return;
+        const now = Date.now();
+        if (now - this.lastInoCheckAt < 1000) return;
+        this.lastInoCheckAt = now;
+        try {
+            const currentIno = fs.statSync(config.db.sqlitePath).ino;
+            if (this.sqliteIno !== null && currentIno !== this.sqliteIno) {
+                logger.warn('SQLite database file replaced on disk; reopening connection', {
+                    path: config.db.sqlitePath,
+                });
+                this.stmtCache.clear();
+                try {
+                    this.sqliteDb.close();
+                } catch {
+                    // ignore close errors on replaced inode
+                }
+                this.openSqliteDatabase();
+            }
+        } catch {
+            // ignore transient stat errors
+        }
+    }
 
     async init(): Promise<void> {
         if (this.initialized) return;
@@ -66,32 +121,14 @@ class DatabaseManager {
             }
         }
 
-        fs.mkdirSync(path.dirname(config.db.sqlitePath), { recursive: true });
-        this.sqliteDb = new DatabaseSync(config.db.sqlitePath);
-        try {
-            this.sqliteDb.exec('PRAGMA wal_checkpoint(TRUNCATE);');
-        } catch {
-            // Ignore if not currently in WAL mode
-        }
-        this.sqliteDb.exec(
-            'PRAGMA journal_mode = DELETE; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -16000; PRAGMA mmap_size = 67108864;'
-        );
-        try {
-            this.sqliteDb.exec(`
-                CREATE INDEX IF NOT EXISTS idx_egg_variables_egg ON egg_variables(egg_id);
-                CREATE INDEX IF NOT EXISTS idx_subusers_server ON subusers(server_id);
-                CREATE INDEX IF NOT EXISTS idx_databases_server ON databases(server_id);
-                CREATE INDEX IF NOT EXISTS idx_ssh_keys_user ON user_ssh_keys(user_id);
-            `);
-        } catch {
-            // Schema tables may not exist yet prior to first migration
-        }
+        this.openSqliteDatabase();
         this.driver = 'sqlite';
         this.initialized = true;
         logger.info('Connected to SQLite database', { path: config.db.sqlitePath });
     }
 
     private prepareSqlite(sql: string): StatementSync {
+        this.ensureFreshSqliteConnection();
         const cached = this.stmtCache.get(sql);
         if (cached) return cached;
         if (this.stmtCache.size >= MAX_PREPARED_CACHE) {

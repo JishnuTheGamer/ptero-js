@@ -67,7 +67,7 @@
             '.ptero-playit-card-body{padding:1.15rem;flex:1;}',
             '.ptero-playit-kv{display:grid;grid-template-columns:130px 1fr;gap:.55rem .75rem;font-size:.84rem;align-items:center;}',
             '.ptero-playit-k{color:#94a3b8;font-weight:500;}',
-            '.ptero-playit-v{color:#f1f5f9;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:.82rem;word-break:break-all;}',
+            '.ptero-playit-v{color:#f1f5f9;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:.82rem;overflow-wrap:anywhere;word-break:normal;}',
             '.ptero-playit-target-box{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-bottom:.85rem;}',
             '.ptero-playit-hint{font-size:.8rem;color:#94a3b8;line-height:1.45;margin:.5rem 0 0;}',
             '.ptero-playit-tunnel-list{display:flex;flex-direction:column;gap:.5rem;margin-top:.85rem;}',
@@ -76,7 +76,33 @@
             '.ptero-playit-input:focus{outline:none;border-color:#0069ff;box-shadow:0 0 0 2px rgba(0,105,255,.25);}',
             '.ptero-playit-label{display:block;font-size:.82rem;font-weight:600;color:#cbd5e1;}',
             '.ptero-playit-logs{background:#0b111a;color:#cbd5e1;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:.78rem;line-height:1.5;padding:1rem;min-height:220px;max-height:360px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;margin:0;}',
-            'a[' + TAB_ATTR + '="1"].active{color:#f8fafc !important;box-shadow:inset 0 -2px #38bdf8 !important;}',
+            'a[' + TAB_ATTR + '="1"]:not([data-ptero-playit-sidebar="1"]).active{color:#f8fafc !important;box-shadow:inset 0 -2px #38bdf8 !important;}',
+            '#sidebar a[data-ptero-playit-sidebar="1"] .icon svg{width:1.05rem;height:1.05rem;display:block;flex-shrink:0;}',
+            /* NookTheme native layout & matte dark palette overrides */
+            '.ptero-playit-nook{padding-top:1.75rem;padding-bottom:3rem;}',
+            '.ptero-playit-nook .ptero-playit-wrap{max-width:1200px;margin:0 auto;padding:0;color:#f5f5f5;}',
+            '.ptero-playit-nook .ptero-playit-hero{background:#1b1b1f;border:1px solid #2e2e36;border-radius:.5rem;box-shadow:0 8px 24px rgba(0,0,0,.32);}',
+            '.ptero-playit-nook .ptero-playit-title{color:#ffffff;}',
+            '.ptero-playit-nook .ptero-playit-sub{color:#a3a3a3;}',
+            '.ptero-playit-nook .ptero-playit-runner-chip{color:#e5e5e5;background:#26262c;border-color:#3b3b44;}',
+            '.ptero-playit-nook .ptero-playit-card{background:#1b1b1f;border:1px solid #2e2e36;box-shadow:0 4px 16px rgba(0,0,0,.22);}',
+            '.ptero-playit-nook .ptero-playit-card-head{background:#151519;border-bottom:1px solid #2b2b32;}',
+            '.ptero-playit-nook .ptero-playit-card-head h2{color:#e5e5e5;}',
+            '.ptero-playit-nook .ptero-playit-k{color:#a3a3a3;}',
+            '.ptero-playit-nook .ptero-playit-v{color:#f5f5f5;}',
+            '.ptero-playit-nook .ptero-playit-label{color:#e5e5e5;}',
+            '.ptero-playit-nook .ptero-playit-hint{color:#9e9e9e;}',
+            '.ptero-playit-nook .ptero-playit-code{background:#121216;color:#f87171;border-color:#32323a;}',
+            '.ptero-playit-nook .ptero-playit-tunnel-item{background:#141418;border-color:#2e2e36;}',
+            '.ptero-playit-nook .ptero-playit-input{background:#121216;border-color:#35353e;color:#ffffff;}',
+            '.ptero-playit-nook .ptero-playit-input:focus{border-color:#c72510;box-shadow:0 0 0 2px rgba(199,37,16,.28);}',
+            '.ptero-playit-nook .ptero-playit-logs{background:#101014;color:#d4d4d8;}',
+            '.ptero-playit-nook .ptero-playit-btn.primary{background:#c72510;border-color:#a81f0d;}',
+            '.ptero-playit-nook .ptero-playit-btn.primary:hover:not(:disabled){background:#df2d16;}',
+            '.ptero-playit-nook .ptero-playit-btn.secondary{background:#2a2a31;border-color:#3e3e48;color:#f5f5f5;}',
+            '.ptero-playit-nook .ptero-playit-btn.secondary:hover:not(:disabled){background:#3a3a44;}',
+            '.ptero-playit-nook .ptero-playit-claim{background:linear-gradient(135deg,rgba(199,37,16,.18),rgba(245,158,11,.12));border-color:rgba(199,37,16,.48);}',
+            '.ptero-playit-nook .ptero-playit-claim h2{color:#fca5a5;}',
         ].join('');
         document.head.appendChild(style);
     }
@@ -753,13 +779,65 @@
         }
     }
 
+    function createNookSidebarIcon() {
+        var iconWrap = document.createElement('div');
+        iconWrap.className = 'icon';
+        var svgNS = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('fill', 'none');
+        svg.setAttribute('stroke', 'currentColor');
+        svg.setAttribute('stroke-width', '2');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        svg.setAttribute('aria-hidden', 'true');
+
+        var c = document.createElementNS(svgNS, 'circle');
+        c.setAttribute('cx', '12');
+        c.setAttribute('cy', '12');
+        c.setAttribute('r', '9');
+        svg.appendChild(c);
+
+        var p1 = document.createElementNS(svgNS, 'path');
+        p1.setAttribute('d', 'M3.6 9h16.8M3.6 15h16.8');
+        svg.appendChild(p1);
+
+        var p2 = document.createElementNS(svgNS, 'path');
+        p2.setAttribute('d', 'M12 3a14.5 14.5 0 0 0 0 18M12 3a14.5 14.5 0 0 1 0 18');
+        svg.appendChild(p2);
+
+        iconWrap.appendChild(svg);
+        return iconWrap;
+    }
+
+    function isNookThemeActive() {
+        var themeAttr = document.documentElement.getAttribute('data-ptero-theme');
+        return themeAttr === 'nooktheme' || Boolean(document.getElementById('sidebar'));
+    }
+
     function findSubNavContext(serverId) {
         var settingsLink = document.querySelector('#app a[href="/server/' + serverId + '/settings"]');
         if (!settingsLink || !settingsLink.parentElement) return null;
+
+        var sidebar = settingsLink.closest('#sidebar');
+        if (sidebar) {
+            return {
+                settingsLink: settingsLink,
+                navInner: sidebar,
+                mountAnchor: sidebar,
+                isNookSidebar: true,
+            };
+        }
+
         var navInner = settingsLink.parentElement;
         var subNavWrapper = navInner.parentElement;
         if (!subNavWrapper) return null;
-        return { settingsLink: settingsLink, navInner: navInner, subNavWrapper: subNavWrapper };
+        return {
+            settingsLink: settingsLink,
+            navInner: navInner,
+            mountAnchor: subNavWrapper,
+            isNookSidebar: false,
+        };
     }
 
     function ensurePlayitTab(serverId, isPlayitRoute) {
@@ -772,18 +850,33 @@
         if (!existing) {
             existing = document.createElement('a');
             existing.setAttribute(TAB_ATTR, '1');
-            existing.textContent = 'Playit.gg';
+            if (ctx.isNookSidebar) {
+                existing.setAttribute('data-ptero-playit-sidebar', '1');
+                existing.appendChild(createNookSidebarIcon());
+                existing.appendChild(document.createTextNode('Playit.gg'));
+            } else {
+                existing.textContent = 'Playit.gg';
+            }
             existing.addEventListener('click', function (ev) {
                 if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
                 ev.preventDefault();
+                var sidebarEl = document.getElementById('sidebar');
+                if (sidebarEl && sidebarEl.classList.contains('active-nav')) {
+                    sidebarEl.classList.remove('active-nav');
+                }
                 if (window.location.pathname !== targetHref) {
                     window.history.pushState({}, '', targetHref);
                     window.dispatchEvent(new PopStateEvent('popstate'));
                 }
                 syncUi();
             });
-            // Place directly next to Settings
+            // Place directly after Settings
             ctx.settingsLink.insertAdjacentElement('afterend', existing);
+        } else if (ctx.isNookSidebar && !existing.querySelector('.icon')) {
+            existing.setAttribute('data-ptero-playit-sidebar', '1');
+            existing.textContent = '';
+            existing.appendChild(createNookSidebarIcon());
+            existing.appendChild(document.createTextNode('Playit.gg'));
         }
 
         if (existing.getAttribute('href') !== targetHref) {
@@ -824,15 +917,17 @@
         restoreReactSiblings();
     }
 
-    function mountPlayitPage(serverId, subNavWrapper) {
+    function mountPlayitPage(serverId, ctx) {
         injectStyles();
         if (document.title && document.title.indexOf('Playit.gg') === -1) {
             var baseTitle = document.title.split('|')[0].trim();
             document.title = (baseTitle ? baseTitle + ' | ' : '') + 'Playit.gg';
         }
 
-        // Hide any React content rendered after SubNavigation (such as React Router's 404 screen on /playit)
-        var sibling = subNavWrapper.nextElementSibling;
+        var mountAnchor = ctx.mountAnchor;
+
+        // Hide any React content rendered after SubNavigation / #sidebar (such as React Router's 404 screen on /playit)
+        var sibling = mountAnchor.nextElementSibling;
         while (sibling) {
             if (sibling.id !== ROOT_ID) {
                 if (sibling.getAttribute(HIDDEN_ATTR) !== '1') {
@@ -843,12 +938,17 @@
             sibling = sibling.nextElementSibling;
         }
 
+        var nookMode = ctx.isNookSidebar || isNookThemeActive();
         var root = document.getElementById(ROOT_ID);
         if (!root) {
             root = document.createElement('div');
             root.id = ROOT_ID;
-            subNavWrapper.insertAdjacentElement('afterend', root);
+            mountAnchor.insertAdjacentElement('afterend', root);
+        } else if (root.previousElementSibling !== mountAnchor && root.parentElement !== mountAnchor.parentElement) {
+            mountAnchor.insertAdjacentElement('afterend', root);
         }
+
+        root.className = nookMode ? 'content-container ptero-playit-nook' : '';
 
         if (activeServerId !== serverId) {
             activeServerId = serverId;
@@ -880,7 +980,7 @@
         if (!ctx) return;
 
         if (parsed.isPlayit) {
-            mountPlayitPage(parsed.serverId, ctx.subNavWrapper);
+            mountPlayitPage(parsed.serverId, ctx);
         } else if (activeServerId !== null) {
             unmountPlayitPage();
         }
