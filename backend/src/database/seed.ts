@@ -416,6 +416,265 @@ const MINECRAFT_EGGS: EggSeedDefinition[] = [
             },
         ],
     },
+    {
+        name: 'PocketMine-MP',
+        softwareType: 'pocketmine',
+        description: 'Minecraft Bedrock Edition server software written in PHP (PocketMine-MP).',
+        startup: 'php {{SERVER_PHAR}}',
+        dockerImages: {
+            'PHP 8.2': 'php:8.2',
+            'PHP 8.1': 'php:8.1',
+            'PHP 8.0': 'php:8.0',
+            'Auto Detect': 'php:auto',
+        },
+        configFiles: {
+            'server.properties': {
+                parser: 'properties',
+                find: {
+                    'server-port': '{{server.build.default.port}}',
+                    'server-portv6': '{{server.build.default.port}}',
+                },
+            },
+        },
+        configStartup: { done: 'Done (' },
+        configStop: 'stop',
+        variables: [
+            {
+                name: 'Server Phar File',
+                description: 'The PocketMine-MP phar filename.',
+                env_variable: 'SERVER_PHAR',
+                default_value: 'PocketMine-MP.phar',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'required|string|max:64',
+            },
+            {
+                name: 'Version / Channel',
+                description: 'Leave as latest to always download the newest PMMP release.',
+                env_variable: 'PMMP_VERSION',
+                default_value: 'latest',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'nullable|string|max:32',
+            },
+        ],
+    },
+];
+
+// ===================== NODE.JS NEST =====================
+const NODEJS_EGGS: EggSeedDefinition[] = [
+    {
+        name: 'Node.js',
+        softwareType: 'nodejs',
+        description: 'Generic Node.js application / bot / Discord bot / web server. Supports npm install automatically.',
+        startup: 'if [[ -d .git ]] && [[ {{AUTO_UPDATE}} == "1" ]]; then git pull; fi; if [[ ! -z ${NODE_ARGS} ]]; then node {{NODE_ARGS}} {{MAIN_FILE}}; else node {{MAIN_FILE}}; fi',
+        dockerImages: {
+            'Node.js 22': 'node:22',
+            'Node.js 20': 'node:20',
+            'Node.js 18': 'node:18',
+            'Node.js 16': 'node:16',
+            'Auto Detect': 'node:auto',
+        },
+        configFiles: {},
+        configStartup: { done: 'done' },
+        configStop: '^C',
+        variables: [
+            {
+                name: 'Main File',
+                description: 'The main entry file of your application (e.g. index.js, bot.js, server.js).',
+                env_variable: 'MAIN_FILE',
+                default_value: 'index.js',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'required|string|max:64',
+            },
+            {
+                name: 'Additional Node Arguments',
+                description: 'Extra arguments passed to the node process (optional). Example: --max-old-space-size=4096',
+                env_variable: 'NODE_ARGS',
+                default_value: '',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'nullable|string|max:256',
+            },
+            {
+                name: 'Auto Update',
+                description: 'Pull the latest changes from git on every start (1 = yes, 0 = no).',
+                env_variable: 'AUTO_UPDATE',
+                default_value: '0',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'required|boolean',
+            },
+            {
+                name: 'User Uploaded Files',
+                description: 'Whether the user can upload files via the panel.',
+                env_variable: 'USER_UPLOAD',
+                default_value: '0',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'required|boolean',
+            },
+        ],
+    },
+    {
+        name: 'Discord Bot (Node.js)',
+        softwareType: 'discord-bot',
+        description: 'Optimized for Discord.js / discord.js-based bots. Auto-installs dependencies from package.json.',
+        startup: 'if [ -f /home/container/package.json ]; then npm install --omit=dev; fi; node {{MAIN_FILE}}',
+        dockerImages: {
+            'Node.js 22': 'node:22',
+            'Node.js 20': 'node:20',
+            'Node.js 18': 'node:18',
+            'Auto Detect': 'node:auto',
+        },
+        configFiles: {},
+        configStartup: { done: 'Bot is ready|Logged in|Successfully logged' },
+        configStop: '^C',
+        variables: [
+            {
+                name: 'Main File',
+                description: 'Entry point of your Discord bot (usually index.js or bot.js).',
+                env_variable: 'MAIN_FILE',
+                default_value: 'index.js',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'required|string|max:64',
+            },
+            {
+                name: 'Bot Token',
+                description: 'Your Discord bot token (stored as environment variable).',
+                env_variable: 'BOT_TOKEN',
+                default_value: '',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'nullable|string|max:128',
+            },
+        ],
+    },
+];
+
+// ===================== PYTHON NEST =====================
+const PYTHON_EGGS: EggSeedDefinition[] = [
+    {
+        name: 'Python',
+        softwareType: 'python',
+        description: 'Generic Python application. Supports requirements.txt auto-install.',
+        startup: 'if [[ -f /home/container/requirements.txt ]]; then pip install -r requirements.txt; fi; python {{MAIN_FILE}}',
+        dockerImages: {
+            'Python 3.13': 'python:3.13',
+            'Python 3.12': 'python:3.12',
+            'Python 3.11': 'python:3.11',
+            'Python 3.10': 'python:3.10',
+            'Python 3.9': 'python:3.9',
+            'Auto Detect': 'python:auto',
+        },
+        configFiles: {},
+        configStartup: { done: 'done' },
+        configStop: '^C',
+        variables: [
+            {
+                name: 'Main File',
+                description: 'The main Python file to execute (e.g. main.py, bot.py, app.py).',
+                env_variable: 'MAIN_FILE',
+                default_value: 'main.py',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'required|string|max:64',
+            },
+            {
+                name: 'Additional Python Arguments',
+                description: 'Extra arguments passed to the python process (optional).',
+                env_variable: 'PY_ARGS',
+                default_value: '',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'nullable|string|max:256',
+            },
+            {
+                name: 'Requirements File',
+                description: 'Name of the requirements file (default: requirements.txt). Leave empty to skip auto-install.',
+                env_variable: 'REQUIREMENTS_FILE',
+                default_value: 'requirements.txt',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'nullable|string|max:64',
+            },
+        ],
+    },
+    {
+        name: 'Discord Bot (Python)',
+        softwareType: 'discord-py',
+        description: 'Optimized for discord.py / nextcord / py-cord bots. Auto-installs from requirements.txt.',
+        startup: 'if [[ -f /home/container/requirements.txt ]]; then pip install -r requirements.txt; fi; python {{MAIN_FILE}}',
+        dockerImages: {
+            'Python 3.12': 'python:3.12',
+            'Python 3.11': 'python:3.11',
+            'Python 3.10': 'python:3.10',
+            'Auto Detect': 'python:auto',
+        },
+        configFiles: {},
+        configStartup: { done: 'Bot is ready|Logged in as|Connected to Discord' },
+        configStop: '^C',
+        variables: [
+            {
+                name: 'Main File',
+                description: 'Entry point of your Discord bot (usually main.py or bot.py).',
+                env_variable: 'MAIN_FILE',
+                default_value: 'main.py',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'required|string|max:64',
+            },
+            {
+                name: 'Bot Token',
+                description: 'Your Discord bot token.',
+                env_variable: 'BOT_TOKEN',
+                default_value: '',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'nullable|string|max:128',
+            },
+        ],
+    },
+];
+
+// ===================== VOICE / LAVALINK NEST =====================
+const VOICE_EGGS: EggSeedDefinition[] = [
+    {
+        name: 'Lavalink',
+        softwareType: 'lavalink',
+        description: 'Standalone audio sending node for Discord bots (Lavalink v4). Used by discord.js / discord.py music bots.',
+        startup: 'java -Xms128M -XX:MaxRAMPercentage=95.0 -jar {{SERVER_JARFILE}}',
+        dockerImages: {
+            'Java 21': 'java:21',
+            'Java 17': 'java:17',
+            'Auto Detect': 'java:auto',
+        },
+        configFiles: {},
+        configStartup: { done: 'Lavalink is ready to accept connections' },
+        configStop: '^C',
+        variables: [
+            {
+                name: 'Server Jar File',
+                description: 'Lavalink jar filename.',
+                env_variable: 'SERVER_JARFILE',
+                default_value: 'Lavalink.jar',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'required|regex:/^([\\w\\d._-]+)(\\.jar)$/',
+            },
+            {
+                name: 'Lavalink Password',
+                description: 'Password that your Discord bot will use to connect to this Lavalink node.',
+                env_variable: 'LAVALINK_PASSWORD',
+                default_value: 'youshallnotpass',
+                user_viewable: true,
+                user_editable: true,
+                rules: 'required|string|max:64',
+            },
+        ],
+    },
 ];
 
 export async function runSeeders(): Promise<void> {
@@ -468,86 +727,126 @@ export async function runSeeders(): Promise<void> {
         }
     }
 
-    // 4. Seed Minecraft Nest & Eggs
-    let nest = await db.queryOne<{ id: number }>('SELECT id FROM nests WHERE name = ?', ['Minecraft']);
-    if (!nest) {
-        const res = await db.execute('INSERT INTO nests (uuid, author, name, description) VALUES (?, ?, ?, ?)', [
-            crypto.randomUUID(),
-            'support@pterodactyl.io',
-            'Minecraft',
-            'Minecraft - the classic game from Mojang. Run Vanilla, Paper, Purpur, Spigot, Fabric, Forge, NeoForge, or Folia.',
-        ]);
-        nest = { id: res.insertId };
-    }
-
-    for (const def of MINECRAFT_EGGS) {
-        const existingEgg = await db.queryOne<{ id: number; docker_images: string }>(
-            'SELECT id, docker_images FROM eggs WHERE nest_id = ? AND software_type = ?',
-            [nest.id, def.softwareType]
-        );
-        if (existingEgg) {
-            try {
-                const parsed = JSON.parse(existingEgg.docker_images || '{}') as Record<string, string>;
-                let updated = false;
-                for (const [label, image] of Object.entries(def.dockerImages)) {
-                    if (!(label in parsed)) {
-                        parsed[label] = image;
-                        updated = true;
-                    }
-                }
-                if (updated) {
-                    await db.execute('UPDATE eggs SET docker_images = ? WHERE id = ?', [
-                        JSON.stringify(parsed),
-                        existingEgg.id,
-                    ]);
-                }
-            } catch {
-                // ignore malformed custom docker_images JSON
-            }
-        } else {
-            const eggRes = await db.execute(
-                `INSERT INTO eggs (
-                    uuid, nest_id, author, name, description, features, docker_images,
-                    file_denylist, startup, config_files, config_startup, config_logs, config_stop, software_type
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-                [
-                    crypto.randomUUID(),
-                    nest.id,
-                    'parker@pterodactyl.io',
-                    def.name,
-                    def.description,
-                    JSON.stringify(['eula', 'java_version', 'pid_limit']),
-                    JSON.stringify(def.dockerImages),
-                    JSON.stringify([]),
-                    def.startup,
-                    JSON.stringify(def.configFiles),
-                    JSON.stringify(def.configStartup),
-                    JSON.stringify({}),
-                    def.configStop,
-                    def.softwareType,
-                ]
+    // Helper to seed a nest + its eggs
+    async function seedNestAndEggs(
+        nestName: string,
+        nestAuthor: string,
+        nestDescription: string,
+        eggs: EggSeedDefinition[]
+    ): Promise<void> {
+        let nest = await db.queryOne<{ id: number }>('SELECT id FROM nests WHERE name = ?', [nestName]);
+        if (!nest) {
+            const res = await db.execute(
+                'INSERT INTO nests (uuid, author, name, description) VALUES (?, ?, ?, ?)',
+                [crypto.randomUUID(), nestAuthor, nestName, nestDescription]
             );
-            for (const v of def.variables) {
-                await db.execute(
-                    `INSERT INTO egg_variables (
-                        egg_id, name, description, env_variable, default_value, user_viewable, user_editable, rules
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            nest = { id: res.insertId };
+        }
+
+        for (const def of eggs) {
+            const existingEgg = await db.queryOne<{ id: number; docker_images: string }>(
+                'SELECT id, docker_images FROM eggs WHERE nest_id = ? AND software_type = ?',
+                [nest.id, def.softwareType]
+            );
+
+            if (existingEgg) {
+                // Update docker images if new ones were added
+                try {
+                    const parsed = JSON.parse(existingEgg.docker_images || '{}') as Record<string, string>;
+                    let updated = false;
+                    for (const [label, image] of Object.entries(def.dockerImages)) {
+                        if (!(label in parsed)) {
+                            parsed[label] = image;
+                            updated = true;
+                        }
+                    }
+                    if (updated) {
+                        await db.execute('UPDATE eggs SET docker_images = ? WHERE id = ?', [
+                            JSON.stringify(parsed),
+                            existingEgg.id,
+                        ]);
+                    }
+                } catch {
+                    // ignore malformed custom docker_images JSON
+                }
+            } else {
+                const eggRes = await db.execute(
+                    `INSERT INTO eggs (
+                        uuid, nest_id, author, name, description, features, docker_images,
+                        file_denylist, startup, config_files, config_startup, config_logs, config_stop, software_type
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                     [
-                        eggRes.insertId,
-                        v.name,
-                        v.description,
-                        v.env_variable,
-                        v.default_value,
-                        v.user_viewable ? 1 : 0,
-                        v.user_editable ? 1 : 0,
-                        v.rules,
+                        crypto.randomUUID(),
+                        nest.id,
+                        'parker@pterodactyl.io',
+                        def.name,
+                        def.description,
+                        JSON.stringify(['eula', 'java_version', 'pid_limit']), // features kept generic
+                        JSON.stringify(def.dockerImages),
+                        JSON.stringify([]),
+                        def.startup,
+                        JSON.stringify(def.configFiles),
+                        JSON.stringify(def.configStartup),
+                        JSON.stringify({}),
+                        def.configStop,
+                        def.softwareType,
                     ]
                 );
+
+                for (const v of def.variables) {
+                    await db.execute(
+                        `INSERT INTO egg_variables (
+                            egg_id, name, description, env_variable, default_value, user_viewable, user_editable, rules
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                        [
+                            eggRes.insertId,
+                            v.name,
+                            v.description,
+                            v.env_variable,
+                            v.default_value,
+                            v.user_viewable ? 1 : 0,
+                            v.user_editable ? 1 : 0,
+                            v.rules,
+                        ]
+                    );
+                }
             }
         }
     }
 
-    // 5. Seed default settings
+    // 4. Seed Minecraft Nest & Eggs
+    await seedNestAndEggs(
+        'Minecraft',
+        'support@pterodactyl.io',
+        'Minecraft Java & Bedrock. Run Vanilla, Paper, Purpur, Spigot, Fabric, Forge, NeoForge, Folia, or PocketMine-MP.',
+        MINECRAFT_EGGS
+    );
+
+    // 5. Seed Node.js Nest & Eggs
+    await seedNestAndEggs(
+        'Node.js',
+        'support@pterodactyl.io',
+        'Node.js applications, Discord bots, web servers, and general JavaScript/TypeScript projects.',
+        NODEJS_EGGS
+    );
+
+    // 6. Seed Python Nest & Eggs
+    await seedNestAndEggs(
+        'Python',
+        'support@pterodactyl.io',
+        'Python applications, Discord bots (discord.py), scripts, and general Python projects.',
+        PYTHON_EGGS
+    );
+
+    // 7. Seed Voice / Lavalink Nest & Eggs
+    await seedNestAndEggs(
+        'Voice',
+        'support@pterodactyl.io',
+        'Audio / voice servers for Discord bots (Lavalink) and related services.',
+        VOICE_EGGS
+    );
+
+    // 8. Seed default settings
     const defaultSettings: Record<string, string> = {
         'settings:app:name': config.appName,
         'settings:app:locale': 'en',
